@@ -50,7 +50,7 @@ except Exception as e:
     raise ImportError("请先安装 mediapipe，例如: pip install mediapipe==0.10.14") from e
 
 
-BASE_DIR = Path(r"F:/aisop")
+BASE_DIR = Path(r"E:/Git/action_sop")
 TIMELINE_CSV = BASE_DIR / "full_timeline_10videos_template.csv"
 YOLO_MODEL_PATH = BASE_DIR / "runs_detect/yolov8s_mirror_v14_no_earlystop/weights/best.pt"
 LSTM_MODEL_PATH = BASE_DIR / "lstm_runs_fine/best_lstm_fine.pt"
@@ -635,7 +635,7 @@ class ActionCard(QFrame):
         self.lbl_title = QLabel(name)
         self.lbl_status = QLabel("状态: 未开始")
         self.lbl_image = AspectRatioLabel("截图", 16, 9)
-        self.lbl_image.setAlignment(Qt.Alignment.AlignCenter)
+        self.lbl_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_meta = QLabel("--")
 
         layout.addWidget(self.lbl_title)
@@ -759,7 +759,7 @@ class MainWindow(QMainWindow):
         left_layout = QVBoxLayout(left_panel)
 
         self.video_label = QLabel("视频显示区")
-        self.video_label.setAlignment(Qt.Alignment.AlignCenter)
+        self.video_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.video_label.setStyleSheet("background: rgba(2,10,24,0.72); color: #8fdfff; border: 1px solid rgba(80,180,255,0.72); border-radius: 12px;")
         self.video_label.setMinimumHeight(420)
         self.video_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
