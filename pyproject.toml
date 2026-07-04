@@ -12,7 +12,8 @@ dependencies = [
     "opencv-python",
     "numpy",
     "pandas",
-    "Pillow"
+    "Pillow",
+    "tqdm>=4.68.3",
 ]
 
 [tool.uv.sources]

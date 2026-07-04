@@ -122,7 +122,7 @@
 ├─ ai_sop_gui.py
 ├─ train_yolo_mirror.py
 ├─ requirements.txt
-├─ full_timeline_10videos_template.csv
+├─ assets/full_timeline_10videos_template.csv
 ├─ video/
 ├─ yolo/
 │  ├─ train/images + labels

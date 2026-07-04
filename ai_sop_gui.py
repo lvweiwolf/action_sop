@@ -51,7 +51,7 @@ except Exception as e:
 
 
 BASE_DIR = Path(r"E:/Git/action_sop")
-TIMELINE_CSV = BASE_DIR / "full_timeline_10videos_template.csv"
+TIMELINE_CSV = BASE_DIR / "assets/full_timeline_10videos_template.csv"
 YOLO_MODEL_PATH = BASE_DIR / "runs_detect/yolov8s_mirror_v14_no_earlystop/weights/best.pt"
 LSTM_MODEL_PATH = BASE_DIR / "lstm_runs_fine/best_lstm_fine.pt"
 LSTM_CONFIG_PATH = BASE_DIR / "lstm_runs_fine/config.json"
@@ -697,9 +697,9 @@ class MainWindow(QMainWindow):
                 background: #020812;
             }}
             QWidget {{ background: transparent; color: #dff5ff; font-family: 'Microsoft YaHei'; font-size: 13px; }}
-            QWidget#root_bg {{
-                border-image: url('{bg_path}') 0 0 0 0 stretch stretch;
-            }}
+            # QWidget#root_bg {{
+            #     border-image: url('{bg_path}') 0 0 0 0 stretch stretch;
+            # }}
             QGroupBox {{ border: 1px solid rgba(60,160,240,0.78); border-radius: 12px; margin-top: 12px; padding-top: 12px; background-color: rgba(4,16,32,{a}); }}
             QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 8px; color: #9fe6ff; font-weight: 700; }}
             QLabel {{ color: #dff5ff; background: transparent; }}

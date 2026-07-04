@@ -15,15 +15,12 @@ LSTM 动作识别模型训练脚本
 """
 
 import json
-import csv
-import shutil
 import cv2
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
-from collections import deque
 from pathlib import Path
 from datetime import datetime
 
@@ -32,14 +29,18 @@ try:
     from mediapipe.python.solutions import hands as mp_hands
     from tqdm import tqdm
 except ImportError as e:
-    raise ImportError("请安装依赖: pip install ultralytics mediapipe torch torchvision tqdm") from e
+    raise ImportError(
+        "请安装依赖: pip install ultralytics mediapipe torch torchvision tqdm"
+    ) from e
 
 
 class Config:
     BASE_DIR = Path(__file__).parent.resolve()
     VIDEO_DIR = BASE_DIR / "video"
-    TIMELINE_CSV = BASE_DIR / "full_timeline_10videos_template.csv"
-    YOLO_MODEL_PATH = BASE_DIR / "runs_detect/yolov8s_mirror_v14_no_earlystop/weights/best.pt"
+    TIMELINE_CSV = BASE_DIR / "assets/full_timeline_10videos_template.csv"
+    YOLO_MODEL_PATH = (
+        BASE_DIR / "runs_detect/yolov8s_mirror_v14_no_earlystop/weights/best.pt"
+    )
     OUTPUT_DIR = BASE_DIR / "lstm_runs_fine"
 
     INPUT_SIZE = 146
@@ -53,8 +54,8 @@ class Config:
     BATCH_SIZE = 32
     LEARNING_RATE = 0.001
     WEIGHT_DECAY = 1e-4
-    NUM_EPOCHS = 100
-    PATIENCE = 15
+    NUM_EPOCHS = 500
+    PATIENCE = 50
 
     VAL_RATIO = 0.2
     RANDOM_SEED = 42
@@ -71,7 +72,7 @@ LABEL_MAP = {
     "S2_frame_mirror_fix": 2,
     "S3_right_screw": 3,
     "S4_left_screw": 4,
-    "S5_final_check": 5
+    "S5_final_check": 5,
 }
 
 LABEL_MAP_INVERSE = {v: k for k, v in LABEL_MAP.items()}
@@ -153,7 +154,9 @@ def step_id_to_fine_label(step_id):
     return STEP_ID_TO_LABEL.get(str(step_id), "background")
 
 
-def extract_features_from_video(video_path, timeline_df, yolo_model, hands_model, window_size, stride):
+def extract_features_from_video(
+    video_path, timeline_df, yolo_model, hands_model, window_size, stride, device
+):
     sequences = []
     labels = []
 
@@ -167,9 +170,12 @@ def extract_features_from_video(video_path, timeline_df, yolo_model, hands_model
 
     print(f"  处理: {video_path.name}, FPS={fps:.1f}, 帧数={total_frames}")
 
-    frame_id = 0
-    feat_queue = deque(maxlen=max(SOURCE_WINDOWS))
+    # ── 第一遍：逐帧提取特征，同时记录每帧的时间戳 ──
+    all_features = []  # 每帧的 146-D 特征向量
+    all_timestamps = []  # 每帧对应的时间（秒）
+
     pbar = tqdm(total=total_frames, desc=f"  提取特征", unit="帧", leave=False)
+    frame_id = 0
 
     while True:
         ok, frame = cap.read()
@@ -181,46 +187,61 @@ def extract_features_from_video(video_path, timeline_df, yolo_model, hands_model
 
         pbar.update(1)
 
-        res = yolo_model.predict(frame, verbose=False, conf=0.25, device="cpu")[0]
+        res = yolo_model.predict(frame, verbose=False, conf=0.25, device=device)[0]
         detections = []
         if res.boxes is not None:
             for box in res.boxes:
                 cls_id = int(box.cls[0])
                 x1, y1, x2, y2 = map(float, box.xyxy[0].tolist())
-                detections.append({
-                    "cls_name": yolo_model.names.get(cls_id, str(cls_id)),
-                    "conf": float(box.conf[0]),
-                    "xyxy": [x1, y1, x2, y2],
-                })
+                detections.append(
+                    {
+                        "cls_name": yolo_model.names.get(cls_id, str(cls_id)),
+                        "conf": float(box.conf[0]),
+                        "xyxy": [x1, y1, x2, y2],
+                    }
+                )
 
         rgb_raw = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         hr = hands_model.process(rgb_raw)
         hands_out = []
         if hr.multi_hand_landmarks:
             for hand_lm in hr.multi_hand_landmarks:
-                lms = [[float(lm.x), float(lm.y), float(lm.z)] for lm in hand_lm.landmark]
+                lms = [
+                    [float(lm.x), float(lm.y), float(lm.z)] for lm in hand_lm.landmark
+                ]
                 hands_out.append({"landmarks": lms})
 
         feat = build_feature_row(detections, hands_out, frame_w, frame_h)
-        feat_queue.append(feat)
-
-        current_label = "background"
-        for _, row in timeline_df.iterrows():
-            if row["start_sec"] <= t_sec <= row["end_sec"]:
-                current_label = step_id_to_fine_label(row["step_id"])
-                break
-
-        if len(feat_queue) >= window_size:
-            for i in range(0, len(feat_queue) - window_size + 1, stride):
-                window_feats = list(feat_queue)[i:i + window_size]
-                seq = np.stack(window_feats, axis=0)
-                sequences.append(seq)
-                labels.append(LABEL_MAP[current_label])
+        all_features.append(feat)
+        all_timestamps.append(t_sec)
 
         frame_id += 1
 
     pbar.close()
     cap.release()
+
+    if len(all_features) < window_size:
+        print(f"  跳过: 视频帧数 ({len(all_features)}) 不足窗口大小 ({window_size})")
+        return sequences, labels
+
+    # ── 第二遍：基于固定的时间戳生成窗口，每个窗口只提取一次 ──
+    # 窗口标签 = 窗口最后一帧所属的动作类别
+    for start_idx in range(0, len(all_features) - window_size + 1, stride):
+        end_idx = start_idx + window_size - 1  # 窗口最后一帧的索引
+        window_t_sec = all_timestamps[end_idx]
+
+        # 查找窗口最后一帧对应的动作标签
+        window_label = "background"
+        for _, row in timeline_df.iterrows():
+            if row["start_sec"] <= window_t_sec <= row["end_sec"]:
+                window_label = step_id_to_fine_label(row["step_id"])
+                break
+
+        window_feats = all_features[start_idx : start_idx + window_size]
+        seq = np.stack(window_feats, axis=0)
+        sequences.append(seq)
+        labels.append(LABEL_MAP[window_label])
+
     print(f"  完成: 提取 {len(sequences)} 个训练样本")
     return sequences, labels
 
@@ -381,7 +402,8 @@ def train_lstm():
             yolo,
             hands_model,
             cfg.WINDOW_SIZE,
-            cfg.STRIDE
+            cfg.STRIDE,
+            cfg.DEVICE,
         )
 
         if seqs:
@@ -431,19 +453,19 @@ def train_lstm():
     train_dataset = ActionDataset(train_seq, train_lbl)
     val_dataset = ActionDataset(val_seq, val_lbl)
 
-    train_loader = DataLoader(train_dataset, batch_size=cfg.BATCH_SIZE, shuffle=True, num_workers=0)
-    val_loader = DataLoader(val_dataset, batch_size=cfg.BATCH_SIZE, shuffle=False, num_workers=0)
+    train_loader = DataLoader(
+        train_dataset, batch_size=cfg.BATCH_SIZE, shuffle=True, num_workers=0
+    )
+    val_loader = DataLoader(
+        val_dataset, batch_size=cfg.BATCH_SIZE, shuffle=False, num_workers=0
+    )
 
     print("\n" + "-" * 40)
     print("Step 5: 初始化模型")
     print("-" * 40)
 
     model = ActionLSTM(
-        cfg.INPUT_SIZE,
-        cfg.HIDDEN_SIZE,
-        cfg.NUM_LAYERS,
-        cfg.NUM_CLASSES,
-        cfg.DROPOUT
+        cfg.INPUT_SIZE, cfg.HIDDEN_SIZE, cfg.NUM_LAYERS, cfg.NUM_CLASSES, cfg.DROPOUT
     ).to(cfg.DEVICE)
 
     total_params = sum(p.numel() for p in model.parameters())
@@ -454,31 +476,37 @@ def train_lstm():
     print(f"  类别权重: {class_weights.cpu().numpy()}")
 
     criterion = nn.CrossEntropyLoss(weight=class_weights)
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg.LEARNING_RATE, weight_decay=cfg.WEIGHT_DECAY)
+    optimizer = torch.optim.Adam(
+        model.parameters(), lr=cfg.LEARNING_RATE, weight_decay=cfg.WEIGHT_DECAY
+    )
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode='min', factor=0.5, patience=5
+        optimizer, mode="min", factor=0.5, patience=5
     )
 
     print("\n" + "-" * 40)
     print("Step 6: 开始训练")
     print("-" * 40)
 
-    best_val_loss = float('inf')
+    best_val_loss = float("inf")
     patience_counter = 0
     best_epoch = 0
 
     for epoch in tqdm(range(cfg.NUM_EPOCHS), desc="训练", unit="轮"):
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, cfg.DEVICE)
+        train_loss, train_acc = train_one_epoch(
+            model, train_loader, criterion, optimizer, cfg.DEVICE
+        )
         val_loss, val_acc = validate(model, val_loader, criterion, cfg.DEVICE)
 
         scheduler.step(val_loss)
 
-        current_lr = optimizer.param_groups[0]['lr']
+        current_lr = optimizer.param_groups[0]["lr"]
 
-        print(f"Epoch [{epoch+1:3d}/{cfg.NUM_EPOCHS}] "
-              f"Train Loss: {train_loss:.4f} Acc: {train_acc:.4f} | "
-              f"Val Loss: {val_loss:.4f} Acc: {val_acc:.4f} | "
-              f"LR: {current_lr:.6f}")
+        print(
+            f"Epoch [{epoch+1:3d}/{cfg.NUM_EPOCHS}] "
+            f"Train Loss: {train_loss:.4f} Acc: {train_acc:.4f} | "
+            f"Val Loss: {val_loss:.4f} Acc: {val_acc:.4f} | "
+            f"LR: {current_lr:.6f}"
+        )
 
         if val_loss < best_val_loss:
             best_val_loss = val_loss
@@ -502,9 +530,7 @@ def train_lstm():
         "hidden_size": cfg.HIDDEN_SIZE,
         "num_layers": cfg.NUM_LAYERS,
         "num_classes": cfg.NUM_CLASSES,
-        "label_map": [
-            {"id": v, "label": k} for k, v in LABEL_MAP.items()
-        ],
+        "label_map": [{"id": v, "label": k} for k, v in LABEL_MAP.items()],
         "training_info": {
             "best_epoch": best_epoch,
             "best_val_loss": float(best_val_loss),
@@ -512,7 +538,7 @@ def train_lstm():
             "val_samples": len(val_seq),
             "window_size": cfg.WINDOW_SIZE,
             "stride": cfg.STRIDE,
-        }
+        },
     }
 
     config_path = cfg.OUTPUT_DIR / "config.json"

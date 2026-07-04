@@ -7,6 +7,14 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
+uv.lock
 
-runs_gui/
+
+runs_gui*/
+lstm_runs_fine*/
+
+.codegraph/
+.claude/
+CLAUDE.md
+AGENT.md
