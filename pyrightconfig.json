@@ -1,0 +1,5 @@
+{
+    // pyright/Pylance 配置：显式指定项目虚拟环境，确保第三方包（torch/cv2/mediapipe 等）可解析
+    "venvPath": ".",
+    "venv": ".venv"
+}

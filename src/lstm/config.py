@@ -70,7 +70,7 @@ class Config:
     LEARNING_RATE = 0.001
     MIN_LR = 1e-6
     WEIGHT_DECAY = 1e-4
-    NUM_EPOCHS = 500
+    NUM_EPOCHS: int = 500   # 训练轮数（train_lstm.py --epochs 可覆盖）
     PATIENCE = 50
 
     WARMUP_EPOCHS = 5
