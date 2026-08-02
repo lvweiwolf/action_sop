@@ -1,0 +1,4 @@
+{
+    // Pylance 使用项目虚拟环境，避免 import 解析失败（reportMissingImports）
+    "python.analysis.typeCheckingMode": "basic"
+}

@@ -76,16 +76,17 @@
 
 ### 3.3 运行环境版本（当前项目）
 
-请以 `requirements.txt` 为准，核心版本：
+请以 `pyproject.toml` 为准（uv 管理），核心版本：
 
-- `ultralytics==8.3.63`
-- `torch==2.2.2`
-- `torchvision==0.17.2`
-- `mediapipe==0.10.9`
-- `opencv-python==4.13.0.90`
-- `numpy==1.26.4`
-- `pandas==2.3.3`
-- `Pillow==10.2.0`
+- `torch>=2.11.0`
+- `torchvision>=0.22.0`
+- `mediapipe==0.10.14`
+- `ultralytics`
+- `opencv-python`
+- `numpy`
+- `pandas`
+- `Pillow`
+- `tqdm>=4.68.3`
 - `PyQt5==5.15.10`
 
 ---
@@ -119,33 +120,34 @@
 
 ```text
 .
-├─ ai_sop_gui.py
-├─ train_yolo_mirror.py
-├─ requirements.txt
+├─ train_lstm.py                    # LSTM 训练入口（薄封装）
+├─ train_yolo.py                    # YOLO 训练入口（薄封装）
+├─ ai_sop_gui.py                    # GUI 入口（薄封装）
+├─ src/
+│  ├─ common/                       # 共享：路径常量、146-D 特征、YOLO/MediaPipe 封装
+│  ├─ lstm/                         # LSTM：config/model/loss/dataset/extract/train/predict
+│  ├─ yolo/                         # YOLO 训练
+│  └─ gui/                          # GUI：app/worker/components/draw
 ├─ assets/full_timeline_10videos_template.csv
 ├─ video/
-├─ yolo/
-│  ├─ train/images + labels
-│  ├─ val/images + labels
-│  ├─ test/images + labels
-│  └─ data.yaml
-├─ runs_detect/                      # YOLO训练输出
-└─ lstm_runs_fine/                   # 时序模型推理权重与配置
+├─ yolo/                            # train/val/test images + labels + data.yaml
+├─ runs_detect/                     # YOLO训练输出
+└─ lstm_runs_fine/                  # LSTM 权重与配置（best_lstm_fine.pt + config.json）
 ```
 
 ---
 
 ## 7. 从零复现步骤
 
-### Step 0：安装依赖
+### Step 1：安装依赖
 
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 ---
 
-### Step 0：启动 GUI 演示
+### Step 2：启动 GUI 演示
 
 ```bash
 python ai_sop_gui.py
@@ -205,7 +207,7 @@ GUI中可看到：
 请保持与训练时一致的方向；若只想视觉旋转，建议只旋转显示层，不旋转推理输入。
 
 ### Q4：`numpy.trapz` 报错
-通常是版本兼容问题，建议使用当前 `requirements.txt` 的版本组合。
+通常是版本兼容问题，建议使用当前 `pyproject.toml` 的版本组合。
 
 ---
 

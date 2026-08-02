@@ -14,6 +14,8 @@ dependencies = [
     "pandas",
     "Pillow",
     "tqdm>=4.68.3",
+    "pyqt5==5.15.10",
+    "pyqt5-qt5==5.15.2",
 ]
 
 [tool.uv.sources]
@@ -28,3 +30,12 @@ torchvision = [
 name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
 explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

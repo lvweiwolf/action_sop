@@ -13,8 +13,13 @@ uv.lock
 
 runs_gui*/
 lstm_runs_fine*/
+runs_detect/
+.pytest_cache/
 
 .codegraph/
 .claude/
 CLAUDE.md
 AGENT.md
+
+.reasonix/
+reasonix.toml
