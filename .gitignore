@@ -12,8 +12,8 @@ uv.lock
 
 
 runs_gui*/
-lstm_runs_fine*/
-runs_detect/
+weights/
+*.cache
 .pytest_cache/
 
 .codegraph/

@@ -128,11 +128,15 @@
 │  ├─ lstm/                         # LSTM：config/model/loss/dataset/extract/train/predict
 │  ├─ yolo/                         # YOLO 训练
 │  └─ gui/                          # GUI：app/worker/components/draw
-├─ assets/full_timeline_10videos_template.csv
-├─ video/
-├─ yolo/                            # train/val/test images + labels + data.yaml
-├─ runs_detect/                     # YOLO训练输出
-└─ lstm_runs_fine/                  # LSTM 权重与配置（best_lstm_fine.pt + config.json）
+├─ assets/                          # UI 资源（背景图、界面截图）
+├─ data/
+│  ├─ videos/                       # LSTM 训练视频
+│  ├─ annotations/                  # 时序标注（full_timeline_10videos_template.csv）
+│  └─ yolo/                         # YOLO 数据集（train/val/test images + labels + data.yaml）
+├─ weights/
+│  ├─ yolo/                         # YOLO 训练输出与最佳权重（best.pt）
+│  └─ lstm/                         # LSTM 权重与配置（best_lstm_fine.pt + config.json）
+└─ runs_gui/                        # GUI 输出
 ```
 
 ---

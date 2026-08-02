@@ -1,9 +1,5 @@
 """LSTM 动作识别训练主流程（从旧 v2 单文件脚本迁移）。"""
-import json
 import math
-import shutil
-from collections import Counter
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -25,10 +21,8 @@ from src.lstm.extract import extract_features_from_video
 from src.lstm.loss import FocalLoss
 from src.lstm.model import ActionLSTM
 
-# 权重文件名（去 v2 后缀）
-WEIGHT_LOSS_NAME = "best_lstm_fine_loss.pt"
-WEIGHT_ACC_NAME = "best_lstm_fine_acc.pt"
-WEIGHT_DEFAULT_NAME = "best_lstm_fine.pt"
+# 权重文件名（单一检查点，按验证 loss 保存）
+WEIGHT_NAME = "best_lstm_fine.pt"
 
 
 # =============================================================================
@@ -255,7 +249,7 @@ def train_lstm(epochs: int | None = None):
     print(f"  [9] 数据增强:         {'✓ 启用' if cfg.AUG_PROB > 0 else '✗ 禁用'}")
     print(f"  [10] 梯度累积:        ACCUM={cfg.ACCUM_STEPS}, 有效BS={cfg.BATCH_SIZE * cfg.ACCUM_STEPS}")
     print(f"  [11] 多指标监控:      ✓ 启用")
-    print(f"  [12] 双检查点:        ✓ 启用")
+    print(f"  [12] 单一检查点:      按 val_loss 保存 {WEIGHT_NAME}")
 
     print(f"\n配置:")
     print(f"  设备: {cfg.DEVICE}")
@@ -521,14 +515,14 @@ def train_lstm(epochs: int | None = None):
             print_metrics("Train", train_loss, train_acc, train_pc_correct, train_pc_total, cfg)
             print_metrics("Val",   val_loss, val_acc,   val_pc_correct,   val_pc_total,   cfg)
 
-        # [12] 按 val_loss 保存
+        # [12] 单一检查点: 按 val_loss 保存
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             best_epoch_loss = epoch + 1
             patience_counter = 0
 
-            torch.save(model.state_dict(), cfg.OUTPUT_DIR / WEIGHT_LOSS_NAME)
-            print(f"  -> 保存最佳 loss 模型 (Val Loss: {val_loss:.4f})")
+            torch.save(model.state_dict(), cfg.OUTPUT_DIR / WEIGHT_NAME)
+            print(f"  -> 保存最佳模型 (Val Loss: {val_loss:.4f})")
 
             # 打印混淆矩阵
             cm = compute_confusion_matrix(val_preds, val_labels, cfg.NUM_CLASSES)
@@ -536,12 +530,10 @@ def train_lstm(epochs: int | None = None):
         else:
             patience_counter += 1
 
-        # [12] 按 val_acc 保存
+        # 记录最佳 acc（仅日志/config，不单独保存权重）
         if val_acc > best_val_acc:
             best_val_acc = val_acc
             best_epoch_acc = epoch + 1
-            torch.save(model.state_dict(), cfg.OUTPUT_DIR / WEIGHT_ACC_NAME)
-            print(f"  -> 保存最佳 acc 模型  (Val Acc:  {val_acc:.4f})")
 
         # 早停
         if patience_counter >= cfg.PATIENCE:
@@ -553,11 +545,8 @@ def train_lstm(epochs: int | None = None):
     print("Step 7: 保存配置和模型")
     print("-" * 50)
 
-    # 复制最佳 loss 模型为默认加载名
-    best_loss_path = cfg.OUTPUT_DIR / WEIGHT_LOSS_NAME
-    default_path = cfg.OUTPUT_DIR / WEIGHT_DEFAULT_NAME
-    if best_loss_path.exists():
-        shutil.copy(best_loss_path, default_path)
+    # 单一权重文件（训练循环中已按 val_loss 保存）
+    weight_path = cfg.OUTPUT_DIR / WEIGHT_NAME
 
     config_data = {
         # 模型结构 (推理时 ai_sop_gui.py 需要读取)
@@ -596,11 +585,8 @@ def train_lstm(epochs: int | None = None):
     save_config(config_path, config_data)
 
     print(f"配置文件已保存: {config_path}")
-    print(f"模型权重已保存: {default_path}")
-    print(f"  - 最佳 loss 模型: {best_loss_path}  (epoch {best_epoch_loss}, loss={best_val_loss:.4f})")
-    acc_path = cfg.OUTPUT_DIR / WEIGHT_ACC_NAME
-    if acc_path.exists():
-        print(f"  - 最佳 acc  模型: {acc_path}  (epoch {best_epoch_acc}, acc={best_val_acc:.4f})")
+    print(f"模型权重已保存: {weight_path} "
+          f"(epoch {best_epoch_loss}, val_loss={best_val_loss:.4f}, val_acc={best_val_acc:.4f})")
 
     print("\n" + "=" * 70)
     print("训练完成!")

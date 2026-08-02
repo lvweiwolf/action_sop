@@ -29,7 +29,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from src.common.paths import BASE_DIR, UI_BG_PATH
+from src.common.paths import BASE_DIR, DATA_VIDEO_DIR, UI_BG_PATH
 from src.gui.components import ActionCard
 from src.gui.draw import ACTION_CN_MAP, bgr_to_qimage
 from src.gui.worker import CONFIRM_FRAMES_FIXED, InferenceWorker, RuntimeParams
@@ -279,7 +279,7 @@ class MainWindow(QMainWindow):
             c.apply_style(self.panel_alpha)
 
     def on_import_video(self):
-        f, _ = QFileDialog.getOpenFileName(self, "选择视频", str(BASE_DIR / "video"), "Video (*.mp4 *.avi *.mov *.mkv *.wmv)")
+        f, _ = QFileDialog.getOpenFileName(self, "选择视频", str(DATA_VIDEO_DIR), "Video (*.mp4 *.avi *.mov *.mkv *.wmv)")
         if not f:
             return
 

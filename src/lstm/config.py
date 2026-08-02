@@ -4,7 +4,13 @@ from pathlib import Path
 
 import torch
 
-from src.common.paths import BASE_DIR
+from src.common.paths import (
+    BASE_DIR,
+    DATA_VIDEO_DIR,
+    TIMELINE_CSV,
+    WEIGHTS_LSTM_DIR,
+    YOLO_MODEL_PATH,
+)
 
 # ── 模块级常量（训练与推理共用） ──
 CLASS_NAMES = ["base", "frame", "mirror", "screw"]
@@ -40,12 +46,10 @@ class Config:
     """训练配置 —— 所有可调参数集中管理（值与 v2 训练脚本逐项一致）。"""
 
     BASE_DIR = BASE_DIR
-    VIDEO_DIR = BASE_DIR / "video"
-    TIMELINE_CSV = BASE_DIR / "assets/full_timeline_10videos_template.csv"
-    YOLO_MODEL_PATH = (
-        BASE_DIR / "runs_detect/yolov8s_mirror_v14_no_earlystop/weights/best.pt"
-    )
-    OUTPUT_DIR = BASE_DIR / "lstm_runs_fine"
+    VIDEO_DIR = DATA_VIDEO_DIR
+    TIMELINE_CSV = TIMELINE_CSV
+    YOLO_MODEL_PATH = YOLO_MODEL_PATH
+    OUTPUT_DIR = WEIGHTS_LSTM_DIR
 
     # ── 特征参数 ──
     RAW_INPUT_SIZE = 146            # build_feature_row 输出的原始维度 (不改)
